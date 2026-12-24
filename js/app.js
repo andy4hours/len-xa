@@ -3,6 +3,7 @@ import { draw, boundsOf, phase, resetPalette } from './rig.js';
 import { DAYS, WEEKS, DOW, SLOTS, tierKey, buildSession, estMin, progress, addDays, monday, dow, weekNo, isDeload, parse } from './program.js';
 import { load3d, loaded, draw3d, yawOf } from './body3d.js';
 import { today, dayOf, freqAt, streak, xpFor, levelOf, rankOf, sessionXp, boss, quests, BADGES } from './game.js';
+import { BOSSES, bossAt, bossSvg } from './bosses.js';
 import { load, save, reset, restore } from './store.js';
 import { Tracker, landmarker, MODEL_FILES, say, beep } from './camera.js';
 
@@ -73,10 +74,8 @@ function weekStrip(s, now) {
   const m = monday(now), done = new Set(s.log.map(l => l.date)), saved = new Set(streak(s).saved);
   return `<ol class="week">${DOW.map((n, i) => { const d = addDays(m, i), D = DAYS[dayOf(s, d)], c = done.has(d) ? 'done' : saved.has(d) ? 'saved' : d === now ? 'now' : d < now && d >= s.start && !D.rest ? 'miss' : D.rest ? 'rest' : ''; return `<li class="${c}"><i>${c === 'done' ? ic('check') : c === 'saved' ? ic('shield') : ''}</i><span>${i === 6 ? 'CN' : 'T' + (i + 2)}</span></li>`; }).join('')}</ol>`;
 }
-function monster(b) {
-  const dead = !b.left, hue = ['--hot', '--blue', '--green'][b.look % 3];
-  return `<svg class="boss-i" viewBox="0 0 100 100" aria-hidden="true"><g style="fill:var(${hue})" ${dead ? 'transform="rotate(90 50 55)"' : ''}><path d="${b.look % 2 ? 'M14 88V46C14 22 30 12 50 12s36 10 36 34v42l-12-9-12 9-12-9-12 9-12-9z' : 'M20 30 14 8l20 10c10-5 22-5 32 0L86 8l-6 22c10 16 12 34 6 58H14C8 64 10 46 20 30z'}"/><g fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round">${dead ? '<path d="M30 40l12 12M42 40 30 52M58 40l12 12M70 40 58 52M40 70h20"/>' : '<path d="M30 42l12 6M70 42l-12 6M36 70q14-12 28 0"/><path d="M38 53v2M62 53v2" stroke-width="7"/>'}</g></g></svg>`;
-}
+const hpBar = b => `<div class="hp" role="meter" aria-valuemin="0" aria-valuemax="${b.hp}" aria-valuenow="${b.left}" aria-label="Máu ${b.name}"><i style="width:${100 * b.left / b.hp}%"></i></div>`;
+const bossRoad = b => `<ol class="road">${BOSSES.map((x, i) => { const c = i < b.beaten ? 'dead' : i === b.i ? 'cur' : 'lock'; return `<li class="${c}"><div>${bossSvg(x, { size: Math.round(x.size * .62) })}</div><b>${c === 'lock' ? '???' : x.name}</b><small>${c === 'dead' ? 'Đã hạ' : c === 'cur' ? `Còn ${b.left} máu` : `${x.hp} máu`}</small></li>`; }).join('')}</ol>`;
 const itemRow = it => { const e = EX[it.ex]; return `<li><button class="row" data-act="ex" data-v="${it.ex}">${fig(it.ex, 'thumb')}<span><b>${e.name}</b><small>${it.sets > 1 ? it.sets + ' × ' : ''}${uName(e.unit, it.target)}${e.perSide && !it.warm ? ' mỗi bên' : ''}${it.kg ? ` · ${it.kg} kg` : ''}</small></span><em>${it.warm ? 'Khởi động' : e.mus.map(m => MUS[m]).join(', ')}</em></button></li>`; };
 const eqPicker = loc => `<div class="eq">${Object.entries(EQ).filter(([k]) => (loc === 'home' ? ['db', 'bench'] : ['bar', 'lowbar', 'pbars', 'bench']).includes(k)).map(([k, n]) => `<button data-act="eq" data-v="${k}" data-loc="${loc}" aria-pressed="${st().eq[loc].includes(k)}">${n}</button>`).join('')}</div>`;
 function vToday() {
@@ -89,7 +88,7 @@ function vToday() {
     ${!D.rest && !doneToday && !draft ? `<button class="btn ghost" data-act="quick">Bận? Tập nhanh ${estMin(buildSession(id, s, { quick: true }))} phút</button>` : ''}</div></section>
   ${s.anchor && !doneToday ? `<p class="anchor">Ngay sau khi <b>${esc(s.anchor)}</b> thì tập, khoảng ${esc(s.time)}.</p>` : ''}
   ${weekStrip(s, now)}
-  <section class="boss"><div>${monster(b)}</div><div><h2>${b.left ? b.name : b.name + ' đã gục'}</h2><div class="hp" role="meter" aria-valuemin="0" aria-valuemax="${b.hp}" aria-valuenow="${b.left}" aria-label="Máu boss"><i style="width:${100 * b.left / b.hp}%"></i></div><p>${b.left ? `Còn ${b.left}/${b.hp} máu. Mỗi XP tập là 1 sát thương.` : 'Thứ 2 tuần sau có boss mới.'}</p></div></section>
+  <section><button class="boss" data-act="road"><span class="boss-p">${bossSvg(b)}</span><span class="boss-t"><small>${b.no <= BOSSES.length ? `Boss ${b.no}/${BOSSES.length}` : `Boss ${b.no}`}</small><b>${b.name}</b>${hpBar(b)}<small>Còn ${b.left}/${b.hp} máu. Mỗi XP của buổi tập là 1 sát thương.</small></span></button></section>
   <section><h2>Nhiệm vụ hôm nay</h2><ul class="quests">${qs.map(q => `<li class="${q.done ? 'ok' : ''}"><i>${q.done ? ic('check') : ''}</i>${q.t}<b>+20</b></li>`).join('')}</ul></section>
   <section><div class="h"><h2>Bài hôm nay</h2>${seg('loc', s.loc, [['home', 'Ở nhà'], ['park', 'Công viên']])}</div>
     ${s.loc === 'park' ? `<p class="mut">Bài ở công viên chỉ đứng, treo xà hoặc tì ghế, không nằm hay quỳ xuống đất. Chạm vào thứ có ở đó:</p>${eqPicker('park')}${['pull', 'upper', 'full'].includes(id) && !s.eq.park.some(x => x === 'bar' || x === 'lowbar') ? '<p class="warn">Chưa chọn xà nào nên buổi này không có bài kéo lưng. Có xà thì chạm chọn ở trên, không thì tập ngày này ở nhà với tạ.</p>' : ''}` : ''}
@@ -127,7 +126,7 @@ function exSheet(id, bad) {
 
 /* ---------- Tiến bộ ---------- */
 function vMe() {
-  const s = st(), now = today(), lv = levelOf(s.xp), a = xpFor(lv), b = xpFor(lv + 1), k = streak(s), m = monday(now);
+  const s = st(), now = today(), lv = levelOf(s.xp), a = xpFor(lv), b = xpFor(lv + 1), k = streak(s), m = monday(now), b0 = boss(s);
   const vol = {}; for (const l of s.log) if (l.date >= m) for (const x of l.sets) if (!x.warm) { const q = EX[x.ex].perSide ? .5 : 1; EX[x.ex].mus.forEach(u => vol[u] = (vol[u] || 0) + q); (EX[x.ex].sec || []).forEach(u => vol[u] = (vol[u] || 0) + q / 2); }
   const cnt = {}; s.log.forEach(l => cnt[l.date] = (cnt[l.date] || 0) + l.xp);
   const from = addDays(m, -77), cells = Array.from({ length: 84 }, (_, i) => { const d = addDays(from, i), x = cnt[d] || 0; return `<i class="${d > now ? 'fut' : x > 150 ? 'l3' : x > 80 ? 'l2' : x ? 'l1' : ''}" title="${d}: ${x} XP"></i>`; }).join('');
@@ -138,7 +137,8 @@ function vMe() {
   <section><h2>12 tuần gần đây</h2><div class="heat">${cells}</div></section>
   <section><h2>Số hiệp theo nhóm cơ, tuần này</h2><p class="mut">Vạch đứng là mốc 8 hiệp nên đạt. Cơ phụ tính nửa hiệp.</p><ul class="vol">${Object.entries(MUS).map(([u, n]) => `<li><span>${n}</span><div class="bar"><i style="width:${Math.min(100, (vol[u] || 0) / 16 * 100)}%"></i></div><b>${String(vol[u] || 0).replace('.', ',')}</b></li>`).join('')}</ul></section>
   <section><h2>Điểm form từng buổi</h2>${sc.length ? `<ol class="scores">${sc.map(l => `<li><i style="height:${l.score}%"></i><b>${l.score}</b><small>${+l.date.slice(8)}/${+l.date.slice(5, 7)}</small></li>`).join('')}</ol>` : '<p class="mut">Bật camera trong buổi tập để có điểm form đầu tiên.</p>'}</section>
-  <section><h2>Huy hiệu</h2><ul class="badges">${BADGES.map(g => `<li class="${s.badges.includes(g.id) ? 'on' : ''}"><i>${g.n.match(/\d+/)?.[0] || ic(g.id === 'boss' ? 'shield' : g.id === 'pull' || g.id === 'park' ? 'lib' : 'flame')}</i><b>${g.n}</b><small>${g.t}</small></li>`).join('')}</ul></section>`;
+  <section id="road"><h2>Đường săn boss</h2><p class="mut">Đã hạ ${b0.beaten} con. Con sau to hơn và trâu máu hơn con trước.</p>${bossRoad(b0)}</section>
+  <section><h2>Huy hiệu</h2><ul class="badges">${BADGES.map(g => `<li class="${s.badges.includes(g.id) ? 'on' : ''}"><i>${g.n.match(/\d+/)?.[0] || ic(g.id.startsWith('boss') ? 'shield' : g.id === 'pull' || g.id === 'park' ? 'lib' : 'flame')}</i><b>${g.n}</b><small>${g.t}</small></li>`).join('')}</ul></section>`;
 }
 function settings() {
   const s = st(); sheet = 'settings'; document.body.classList.add('lock');
@@ -234,15 +234,16 @@ function ending() {
   S.mode = 'feel'; player(`<div class="feel"><h1>Buổi này thấy sao?</h1><p>Câu trả lời quyết định lần sau tăng bao nhiêu.</p><button class="btn big" data-act="feel" data-v="easy">Dễ, còn sức</button><button class="btn big" data-act="feel" data-v="ok">Vừa sức</button><button class="btn big" data-act="feel" data-v="hard">Đuối</button></div>`);
 }
 function complete(feel) {
-  const s = st(), sc = S.sets.filter(x => x.score != null), score = sc.length ? Math.round(sc.reduce((a, x) => a + x.score, 0) / sc.length) : null, lv = levelOf(s.xp), date = S.date, bossWas = boss(s, date).left;
+  const s = st(), sc = S.sets.filter(x => x.score != null), score = sc.length ? Math.round(sc.reduce((a, x) => a + x.score, 0) / sc.length) : null, lv = levelOf(s.xp), date = S.date, bossWas = boss(s);
   const half = S.sets.length < S.steps.length / 2, xp = sessionXp(S.sets, S.quick, DAYS[S.day].rest, half); for (const x of S.sets) if (x.kg) s.kg[x.ex] = x.kg;
   const notes = S.quick ? [] : progress(s, S.sets, feel), faults = {}; for (const x of S.sets) for (const [k, n] of Object.entries(x.faults || {})) faults[k] = (faults[k] || 0) + n;
   s.log.push({ date, hour: S.hour, day: S.day, loc: S.loc, quick: S.quick, half, min: Math.max(1, Math.round((Date.now() - S.t0) / 6e4)), sets: S.sets.map(({ faults, ...x }) => x), xp, score, feel });
   const got = quests(s, date).filter(q => q.done && !(s.quest[date] || []).includes(q.id)); s.quest[date] = [...(s.quest[date] || []), ...got.map(q => q.id)]; const gain = xp + got.length * 20; s.xp += gain;
   const nb = BADGES.filter(b => !s.badges.includes(b.id) && b.f(s)); s.badges.push(...nb.map(b => b.id)); delete s.draft; persist(); awake(false);
-  const k = streak(s), b = boss(s, date), nl = levelOf(s.xp), tf = Object.entries(faults).sort((a, c) => c[1] - a[1]).slice(0, 2); beep(660); setTimeout(() => beep(990, .3), 140);
+  const k = streak(s), b = boss(s), nl = levelOf(s.xp), tf = Object.entries(faults).sort((a, c) => c[1] - a[1]).slice(0, 2); beep(660); setTimeout(() => beep(990, .3), 140);
   player(`<div class="sum"><h1>+${gain} XP</h1><p class="lead">${half ? 'Mới làm chưa tới nửa buổi nên thưởng ít hơn, nhưng chuỗi vẫn giữ. ' : ''}${nl > lv ? `Lên cấp ${nl}, ${rankOf(nl)}. ` : ''}Chuỗi ${k.n} ngày tập.</p>
-  <div class="boss"><div>${monster(b)}</div><div><h2>${b.left ? b.name : bossWas ? `Hạ gục ${b.name}!` : `${b.name} đã gục`}</h2><div class="hp"><i style="width:${100 * b.left / b.hp}%"></i></div><p>−${xp} máu</p></div></div>
+  ${Array.from({ length: b.beaten - bossWas.beaten }, (_, n) => bossAt(bossWas.beaten + n)).map(x => `<div class="boss fell"><span class="boss-p">${bossSvg(x, { cls: 'ko', size: Math.min(96, x.size) })}</span><span class="boss-t"><b>Hạ gục ${x.name}!</b></span></div>`).join('')}
+  <div class="boss"><span class="boss-p">${bossSvg(b)}</span><span class="boss-t"><small>${b.beaten > bossWas.beaten ? 'Boss mới xuất hiện' : `Trúng đòn, −${xp} máu`}</small><b>${b.name}</b>${hpBar(b)}<small>Còn ${b.left}/${b.hp} máu</small></span></div>
   ${score != null ? `<p class="fscore"><b>${score}</b> điểm form cả buổi</p>` : ''}${tf.length ? `<h2>Cần sửa</h2><ul class="notes">${tf.map(([t, n]) => `<li>${t} (${n} lần)</li>`).join('')}</ul>` : ''}
   ${notes.length ? `<h2>Lần sau</h2><ul class="notes">${notes.map(n => `<li>${n}</li>`).join('')}</ul>` : ''}${nb.length ? `<h2>Huy hiệu mới</h2><ul class="notes">${nb.map(q => `<li>${q.n}: ${q.t}</li>`).join('')}</ul>` : ''}
   <button class="btn big ink" data-act="home">Về trang chính</button></div>`); S = null;
@@ -252,6 +253,7 @@ function closeLayer() { layer.innerHTML = ''; sheet = null; document.body.classL
 
 /* ---------- Sự kiện ---------- */
 const A = {
+  road: () => { tab = 'me'; render(); $('#road')?.scrollIntoView({ block: 'start' }); },
   tab: v => { tab = v; render(); }, filter: v => { filter = v; render(1); }, where: v => { where = v; render(1); }, day: v => { planOpen = planOpen === +v ? -1 : +v; render(1); },
   'ob-level': v => { keepOb(); ob.level = +v; render(1); }, 'ob-freq': v => { keepOb(); ob.freq = +v; render(1); },
   'ob-go': () => { keepOb(); const s = st(); Object.assign(s, { ready: true, level: ob.level, start: today(), anchor: ob.anchor.trim(), time: ob.time || '18:00', freqLog: [{ from: today(), freq: ob.freq }], tier: [{}, { push: 1, squat: 1, hinge: 1 }, { push: 1, squat: 1, hinge: 1, press: 1, lunge: 1, coreB: 1, chest2: 1, pull: 1 }][ob.level] }); persist(); render(); navigator.storage?.persist?.(); },

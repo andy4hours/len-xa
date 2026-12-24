@@ -1,6 +1,6 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { EX, isAt } from '../js/exercises.js'; import { Coach } from '../js/coach.js'; import { solve, toLandmarks, phase } from '../js/rig.js';
-import { buildSession, WEEKS, DAYS, progress, addDays } from '../js/program.js'; import { streak } from '../js/game.js';
+import { buildSession, WEEKS, DAYS, progress, addDays } from '../js/program.js'; import { streak, boss } from '../js/game.js'; import { BOSSES, bossAt, bossState } from '../js/bosses.js';
 const run = (ex, { reps = 5, bad = false, noise = 0, speed = 1, scale = 1, ar = 9 / 16 } = {}) => {
   const c = new Coach(ex), T = ex.tempo.reduce((a, b) => a + b); let ph = 0, t = 1000, seed = 7;
   const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647 - .5;
@@ -46,3 +46,13 @@ test('chuỗi: ngày nghỉ không đứt, lỡ buổi thì đứt, khiên đỡ
 test('tăng tải: rep → tạ → bậc', () => { const st = { loc: 'home', eq: { home: ['db', 'bench'] }, tier: {}, target: {}, kg: {} }; const s = (ex, slot, reps) => [{ ex, slot, reps }];
   progress(st, s('db_curl', 'curl', 8), 'ok'); assert.equal(st.target.db_curl, 9); st.target.db_curl = 15; progress(st, s('db_curl', 'curl', 15), 'ok'); assert.equal(st.kg.db_curl, 9);
   st.target.pushup = 15; st.tier.push = 1; progress(st, s('pushup', 'push', 15), 'ok'); assert.equal(st.tier.push, 2); progress(st, s('squat', 'squat', 5), 'easy'); assert.equal(st.target.squat, undefined); });
+
+test('boss: con sau to hơn và nhiều máu hơn con trước, kể cả sau khi hết chuỗi', () => {
+  for (let i = 1; i < BOSSES.length + 5; i++) { assert.ok(bossAt(i).hp > bossAt(i - 1).hp, `máu con ${i + 1}`); assert.ok(i >= BOSSES.length || BOSSES[i].size > BOSSES[i - 1].size, `cỡ con ${i + 1}`); }
+});
+test('boss: sát thương cộng dồn qua tuần, phần dư sang con kế, không vượt máu', () => {
+  assert.deepEqual([bossState(0).i, bossState(0).left], [0, 150]); assert.deepEqual([bossState(149).i, bossState(149).left], [0, 1]);
+  assert.deepEqual([bossState(150).i, bossState(150).left], [1, 300]); assert.deepEqual([bossState(500).i, bossState(500).left], [2, 450]);
+  const all = BOSSES.reduce((a, b) => a + b.hp, 0); assert.equal(bossState(all).beaten, 12); assert.equal(bossState(all).hp, 7500);
+  const st = { log: [{ date: '2026-01-05', xp: 100 }, { date: '2026-03-09', xp: 100 }] }; assert.deepEqual([boss(st).i, boss(st).left], [1, 250]);
+});

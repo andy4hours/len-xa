@@ -1,4 +1,5 @@
-import { dayIdOf, DAYS, addDays, monday, iso, WEEKS } from './program.js';
+import { bossState } from './bosses.js';
+import { dayIdOf, DAYS, addDays, iso, WEEKS } from './program.js';
 export const today = () => iso(new Date());
 export const freqAt = (st, date) => { let f = st.freqLog[0].freq; for (const x of st.freqLog) if (x.from <= date) f = x.freq; return f; };
 export const dayOf = (st, date) => dayIdOf(date, freqAt(st, date));
@@ -20,12 +21,8 @@ export const rankOf = l => RANKS.filter(r => r[0] <= l).at(-1)[1];
 export const setXp = s => 10 + (s.score != null ? Math.round(s.score / 10) : 0);
 export const sessionXp = (sets, quick, mob, half) => sets.filter(s => !s.warm).reduce((a, s) => a + setXp(s), 0) + (half ? 10 : mob ? 30 : quick ? 20 : 50);
 
-const BOSS = ['Thần Lười', 'Quỷ Giường Ấm', 'Chúa Tể Trà Sữa', 'Ma Lướt Điện Thoại', 'Trùm Để Mai Tính', 'Yêu Tinh Nệm Êm'];
-export function boss(st, now = today()) {
-  const m = monday(now), i = Math.floor(Date.parse(m) / 6048e5), freq = freqAt(st, now);
-  const hp = freq * 170, dmg = st.log.filter(l => monday(l.date) === m).reduce((a, l) => a + l.xp, 0);
-  return { name: BOSS[i % BOSS.length], look: i % BOSS.length, hp, left: Math.max(0, hp - dmg), week: m };
-}
+// Tổng XP mọi buổi tập là sát thương lên chuỗi boss
+export const boss = st => bossState(st.log.reduce((a, l) => a + l.xp, 0));
 const Q = [
   { id: 'cam', t: 'Bật camera chấm ít nhất 3 hiệp', f: l => l.some(x => x.sets.filter(s => s.score != null).length >= 3) },
   { id: 'form', t: 'Có một hiệp đạt 85 điểm form', f: l => l.some(x => x.sets.some(s => s.score >= 85)) },
@@ -49,6 +46,8 @@ export const BADGES = [
   { id: 'form90', n: 'Form chuẩn', t: 'Một buổi từ 90 điểm', f: s => s.log.some(l => l.score >= 90) },
   { id: 'park', n: 'Ra sân', t: '5 buổi ở công viên', f: s => s.log.filter(l => l.loc === 'park').length >= 5 },
   { id: 'pull', n: 'Qua xà', t: 'Hít xà đơn rep đầu tiên', f: s => total(s, x => x.ex === 'pullup') >= 1 },
-  { id: 'boss', n: 'Hạ boss', t: 'Hạ boss một tuần', f: s => [...new Set(s.log.map(l => monday(l.date)))].some(m => boss(s, m).left === 0) },
+  { id: 'boss', n: 'Mở hàng', t: 'Hạ boss đầu tiên', f: s => boss(s).beaten >= 1 },
+  { id: 'boss6', n: 'Thợ săn', t: 'Hạ 6 boss', f: s => boss(s).beaten >= 6 },
+  { id: 'boss12', n: 'Diệt Thần Lười', t: 'Hạ đủ 12 boss', f: s => boss(s).beaten >= 12 },
 ];
 export { WEEKS };
