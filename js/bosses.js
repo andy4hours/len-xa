@@ -20,4 +20,10 @@ export const BOSSES = [
 // Hạ hết chuỗi thì con cuối quay lại, mỗi lần thêm 1500 máu
 export const bossAt = i => i < BOSSES.length ? { ...BOSSES[i], i, no: i + 1 } : { ...BOSSES.at(-1), i, no: i + 1, name: `${BOSSES.at(-1).name} tái sinh ${i - BOSSES.length + 1}`, hp: BOSSES.at(-1).hp + 1500 * (i - BOSSES.length + 1) };
 export function bossState(damage) { let i = 0, d = damage; while (d >= bossAt(i).hp) d -= bossAt(i++).hp; const b = bossAt(i); return { ...b, left: b.hp - d, beaten: i }; }
+// Cả bầy dùng chung bảng màu của app: thân đen xám, điểm nhấn cam
+const tone = c => { const v = [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)), mx = Math.max(...v), sat = mx ? 1 - Math.min(...v) / mx : 0, l = (v[0] * .3 + v[1] * .59 + v[2] * .11) / 255; if (c === '#14213a') return '#161616'; if (sat > .75 && mx > 180 && v[0] === mx) return '#ff5f0f'; const g = Math.round(62 + l * 178).toString(16).padStart(2, '0'); return '#' + g + g + g; };
+for (const b of BOSSES) b.art = b.art.replace(/#[0-9a-f]{6}\b/g, tone);
 export const bossSvg = (b, { cls = '', size = b.size } = {}) => `<svg class="boss-i ${cls}" width="${size}" height="${size}" viewBox="0 0 100 100" aria-hidden="true">${b.art}</svg>`;
+// Boss lên tiếng khi mày bỏ tập
+export const TAUNT = ['Bỏ rồi à? Cảm ơn nhé, tao vừa hồi sức.', 'Biết ngay mà. Mai lại hứa tiếp chứ gì?', 'Cái xà nó nhớ mày đấy. Tao thì không.', 'Thêm một hôm nữa là tao khỏe hẳn.', 'Mày nghỉ, tao tập. Công bằng mà.'];
+export const QUIT = ['Mới đó đã chạy? Tao còn chưa kịp mỏi.', 'Thoát đi, tao giữ chỗ cho cái ghế sofa.', 'Còn có mấy hiệp thôi. Sợ à?'];

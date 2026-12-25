@@ -1,6 +1,6 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { EX, isAt } from '../js/exercises.js'; import { Coach } from '../js/coach.js'; import { solve, toLandmarks, phase } from '../js/rig.js';
-import { buildSession, WEEKS, DAYS, progress, addDays } from '../js/program.js'; import { streak, boss } from '../js/game.js'; import { BOSSES, bossAt, bossState } from '../js/bosses.js';
+import { buildSession, WEEKS, DAYS, progress, addDays } from '../js/program.js'; import { streak, boss, ledger, moveDay, undoMove, planMakeup, movesLeft, slotsFor, dayOf, RULE } from '../js/game.js'; import { BOSSES, bossAt, bossState } from '../js/bosses.js';
 const run = (ex, { reps = 5, bad = false, noise = 0, speed = 1, scale = 1, ar = 9 / 16 } = {}) => {
   const c = new Coach(ex), T = ex.tempo.reduce((a, b) => a + b); let ph = 0, t = 1000, seed = 7;
   const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647 - .5;
@@ -54,5 +54,50 @@ test('boss: sát thương cộng dồn qua tuần, phần dư sang con kế, kh�
   assert.deepEqual([bossState(0).i, bossState(0).left], [0, 150]); assert.deepEqual([bossState(149).i, bossState(149).left], [0, 1]);
   assert.deepEqual([bossState(150).i, bossState(150).left], [1, 300]); assert.deepEqual([bossState(500).i, bossState(500).left], [2, 450]);
   const all = BOSSES.reduce((a, b) => a + b.hp, 0); assert.equal(bossState(all).beaten, 12); assert.equal(bossState(all).hp, 7500);
-  const st = { log: [{ date: '2026-01-05', xp: 100 }, { date: '2026-03-09', xp: 100 }] }; assert.deepEqual([boss(st).i, boss(st).left], [1, 250]);
+  
+});
+
+// 2026-01-05 là thứ 2. Lịch 4 buổi: T2 đẩy, T3 chân, T5 kéo, T7 toàn thân.
+const mkSt = o => ({ start: '2026-01-05', rules: '2026-01-05', freqLog: [{ from: '2026-01-05', freq: 4 }], log: [], quest: {}, plan: {}, moves: [], makeup: {}, ...o });
+const L = (date, day = 'push', xp = 200) => ({ date, day, xp, sets: [] });
+test('dời lịch: buổi chuyển sang ngày nghỉ, chuỗi giữ nguyên, không bị phạt', () => {
+  const st = mkSt({ log: [L('2026-01-05')] }); assert.ok(moveDay(st, '2026-01-07', '2026-01-06'));
+  assert.equal(dayOf(st, '2026-01-07'), 'legs'); assert.equal(dayOf(st, '2026-01-06'), 'mob'); assert.equal(movesLeft(st, '2026-01-07'), 1);
+  st.log.push(L('2026-01-07', 'legs')); const g = ledger(st, '2026-01-08'); assert.equal(g.misses.length, 0); assert.equal(streak(st, '2026-01-07').n, 2); assert.equal(g.week.done, 2); assert.equal(g.week.goal, 4);
+});
+test('dời lịch: tối đa 2 lần mỗi tuần, không đè lên ngày tập, hoàn tác được', () => {
+  const st = mkSt(); assert.equal(moveDay(st, '2026-01-06', '2026-01-05'), false); assert.ok(moveDay(st, '2026-01-07', '2026-01-05')); assert.ok(undoMove(st, '2026-01-05')); assert.equal(dayOf(st, '2026-01-05'), 'push'); assert.equal(dayOf(st, '2026-01-07'), 'mob');
+  assert.ok(moveDay(st, '2026-01-07', '2026-01-05')); assert.ok(moveDay(st, '2026-01-09', '2026-01-06')); assert.equal(moveDay(st, '2026-01-11', '2026-01-07'), false);
+  for (const x of slotsFor(st, '2026-01-07')) assert.ok(['rest', 'mob'].includes(dayOf(st, x.date)));
+});
+test('phạt: bỏ buổi thì boss hồi máu và trừ XP, cấp không tụt, boss chết không sống lại', () => {
+  const st = mkSt({ log: [L('2026-01-05', 'push', 200)] }), a = ledger(st, '2026-01-06'), b = ledger(st, '2026-01-07');
+  assert.equal(a.boss.left, 250); assert.equal(b.boss.left, 300); assert.equal(b.boss.beaten, 1); assert.equal(b.xp, 160); assert.equal(b.misses.length, 1); assert.ok(b.revenge);
+  const z = ledger(mkSt({ log: [L('2026-01-05', 'push', 151)] }), '2026-01-07'); assert.equal(z.xp, 150);
+});
+test('phạt: tối đa 2 lần mỗi tuần, ngày trước khi có luật không tính', () => {
+  const g = ledger(mkSt({ log: [L('2026-01-05', 'push', 1000)] }), '2026-01-11'); assert.equal(g.misses.length, 3); assert.equal(g.misses.reduce((a, m) => a + m.xp, 0), 80);
+  assert.equal(ledger(mkSt({ rules: '2026-01-11' }), '2026-01-11').misses.length, 0);
+});
+test('tập bù: xóa đúng phần đã phạt', () => {
+  const st = mkSt({ log: [L('2026-01-05', 'push', 1000)] }); assert.ok(planMakeup(st, '2026-01-06', '2026-01-07')); assert.equal(dayOf(st, '2026-01-07'), 'legs');
+  st.log.push(L('2026-01-07', 'legs', 200)); const g = ledger(st, '2026-01-07'); assert.equal(g.xp, 1200); assert.equal(g.open.length, 0); assert.equal(g.misses[0].paid, '2026-01-07');
+});
+test('mục tiêu tuần: đủ buổi được thưởng và tăng hệ số, hụt thì hệ số tụt một nấc', () => {
+  const st = mkSt({ log: [L('2026-01-05'), L('2026-01-06', 'legs'), L('2026-01-08', 'pull'), L('2026-01-10', 'full')] }); let g = ledger(st, '2026-01-10'); assert.ok(g.week.hit); assert.equal(g.xp, 900); assert.equal(g.mult, 1.1);
+  g = ledger(st, '2026-01-19'); assert.equal(g.combo, 0);
+});
+test('cân bằng: tập đều nửa số buổi vẫn tiến, bỏ hết thì không âm', () => {
+  const days = []; for (let w = 0; w < 8; w++) for (const k of [0, 3]) { const d = new Date(2026, 0, 5 + w * 7 + k); days.push(L(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`)); }
+  const g = ledger(mkSt({ log: days }), '2026-03-02'); assert.ok(g.xp > 16 * 200 * .6, `xp ${g.xp}`); assert.ok(g.boss.beaten >= 4, `boss ${g.boss.beaten}`);
+  const e = ledger(mkSt(), '2026-03-02'); assert.equal(e.xp, 0); assert.equal(e.boss.left, 150);
+});
+
+test('dời trước một buổi sắp tới, hoàn tác, và buổi bù dời theo', () => {
+  const now = '2026-01-05', st = mkSt(), s0 = slotsFor(st, '2026-01-06', now).map(x => x.date);
+  assert.ok(s0.length && s0.every(d => d >= now && d !== '2026-01-06'));
+  const to = s0.at(-1), id = dayOf(st, '2026-01-06'); assert.ok(moveDay(st, to, '2026-01-06', now)); assert.equal(dayOf(st, to), id); assert.ok(DAYS[dayOf(st, '2026-01-06')].rest);
+  assert.equal(movesLeft(st, '2026-01-06'), 1); assert.ok(undoMove(st, '2026-01-06', now)); assert.equal(dayOf(st, '2026-01-06'), id); assert.equal(movesLeft(st, '2026-01-06'), 2);
+  st.makeup = { '2026-01-06': '2026-01-02' }; assert.ok(moveDay(st, to, '2026-01-06', now)); assert.deepEqual(st.makeup, { [to]: '2026-01-02' }); assert.ok(undoMove(st, '2026-01-06', now)); assert.deepEqual(st.makeup, { '2026-01-06': '2026-01-02' });
+  assert.equal(moveDay(st, to, '2026-01-04', now), false, 'không dời được buổi đã qua');
 });

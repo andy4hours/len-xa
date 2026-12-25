@@ -1,0 +1,14 @@
+<!doctype html><meta charset="utf-8"><title>Bảng soát tư thế</title>
+<style>body{margin:0;background:#eef0e9;font:11px sans-serif;display:flex;flex-wrap:wrap;gap:4px}div{position:relative}span{position:absolute;left:3px;top:2px}</style>
+<!-- Dùng: tools/sheet.html?ids=pullup,squat&ps=0,.5,1&yaw=30&s=240&bone=hdL&r=.25 (bone + r: phóng to quanh một khớp) -->
+<script type="module">
+import { EX } from '../js/exercises.js'; import * as B from '../js/body3d.js';
+const q = new URLSearchParams(location.search), s = +(q.get('s') || 200), ids = q.get('ids') && q.get('ids') !== 'all' ? q.get('ids').split(',') : Object.keys(EX), ps = (q.get('ps') || '0,1').split(',').map(Number), yaws = q.get('yaw')?.split(',').map(Number) || [undefined];
+const [a, b] = (q.get('range') || '0,999').split(',').map(Number);
+await B.load3d();
+for (const id of ids.slice(a, b)) for (const yaw of yaws) for (const p of ps) {
+  const d = document.createElement('div'), c = document.createElement('canvas'); c.width = c.height = s; d.append(c); d.insertAdjacentHTML('beforeend', `<span>${id} ${p}</span>`); document.body.append(d);
+  B.draw3d(c.getContext('2d'), s, s, EX[id], p, +(q.get('side') || 0), { yaw, focus: q.get('bone') && { bone: q.get('bone'), r: +(q.get('r') || .25) } });
+}
+document.title = 'xong';
+</script>

@@ -46,8 +46,8 @@ export class Tracker {
     const c = this.canvas, v = this.video; if (c.width !== v.videoWidth) { c.width = v.videoWidth; c.height = v.videoHeight; }
     const x = c.getContext('2d'); x.clearRect(0, 0, c.width, c.height); if (!lm) return;
     const bad = new Set(s.faultJoints), u = c.height / 720; x.lineCap = 'round';
-    for (const [a, b] of BONES) { const A = lm[a], B = lm[b]; if (Math.min(A.visibility ?? 1, B.visibility ?? 1) < .4) continue; x.strokeStyle = bad.has(a) || bad.has(b) ? '#ff4a32' : s.status === 'ok' ? '#ffcb1f' : '#ffffff'; x.lineWidth = 6 * u; x.beginPath(); x.moveTo(A.x * c.width, A.y * c.height); x.lineTo(B.x * c.width, B.y * c.height); x.stroke(); }
-    for (let i = 11; i < 33; i++) { const q = lm[i]; if ((q.visibility ?? 1) < .4 || (i > 16 && i < 23)) continue; x.fillStyle = bad.has(i) ? '#ff4a32' : '#fff'; x.beginPath(); x.arc(q.x * c.width, q.y * c.height, (bad.has(i) ? 13 : 7) * u, 0, 7); x.fill(); }
+    for (const [a, b] of BONES) { const A = lm[a], B = lm[b]; if (Math.min(A.visibility ?? 1, B.visibility ?? 1) < .4) continue; x.strokeStyle = bad.has(a) || bad.has(b) ? '#ff5f0f' : s.status === 'ok' ? '#3ccb92' : '#ffffff'; x.lineWidth = 6 * u; x.beginPath(); x.moveTo(A.x * c.width, A.y * c.height); x.lineTo(B.x * c.width, B.y * c.height); x.stroke(); }
+    for (let i = 11; i < 33; i++) { const q = lm[i]; if ((q.visibility ?? 1) < .4 || (i > 16 && i < 23)) continue; x.fillStyle = bad.has(i) ? '#ff5f0f' : '#fff'; x.beginPath(); x.arc(q.x * c.width, q.y * c.height, (bad.has(i) ? 13 : 7) * u, 0, 7); x.fill(); }
   }
   stop() { this.on = false; cancelAnimationFrame(this.raf); this.stream?.getTracks().forEach(t => t.stop()); this.video.pause(); this.video.srcObject = null; if (this.url) { URL.revokeObjectURL(this.url); this.video.removeAttribute('src'); } }
 }
